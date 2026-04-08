@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rad van Fortuin</title>
+<style>
+  :root {
+    --bg: #1a1033;
+    --panel: #2a1a4a;
+    --accent: #a855f7;
+    --accent-2: #7c3aed;
+    --text: #f5f3ff;
+    --muted: #c4b5fd;
+    --border: #4c2a85;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: linear-gradient(135deg, #1a1033 0%, #2a1a4a 100%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px;
+  }
+  h1 {
+    margin: 0 0 24px;
+    font-size: 2rem;
+    letter-spacing: -0.02em;
+  }
+  .layout {
+    display: flex;
+    gap: 32px;
+    width: 100%;
+    max-width: 1100px;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .wheel-wrap {
+    position: relative;
+    width: 500px;
+    max-width: 90vw;
+    aspect-ratio: 1;
+    flex-shrink: 0;
+  }
+  .pointer {
+    position: absolute;
+    top: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 18px solid transparent;
+    border-right: 18px solid transparent;
+    border-top: 32px solid #fbbf24;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+    z-index: 10;
+  }
+  svg.wheel {
+    width: 100%;
+    height: 100%;
+    transition: transform 5s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+    filter: drop-shadow(0 8px 24px rgba(0,0,0,0.4));
+  }
+  .spin-btn {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #fbbf24, #f59e0b);
+    color: #1a1033;
+    font-weight: 800;
+    font-size: 1rem;
+    border: 4px solid #fff;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    z-index: 5;
+    transition: transform 0.15s;
+  }
+  .spin-btn:hover:not(:disabled) { transform: translate(-50%, -50%) scale(1.05); }
+  .spin-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    width: 340px;
+    max-width: 90vw;
+  }
+  .panel h2 {
+    margin: 0 0 12px;
+    font-size: 1.1rem;
+    color: var(--muted);
+  }
+  textarea {
+    width: 100%;
+    min-height: 260px;
+    background: #1a1033;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    resize: vertical;
+  }
+  textarea:focus { outline: 2px solid var(--accent); }
+  .hint {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin: 8px 0 16px;
+  }
+  .controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button.secondary {
+    background: var(--accent-2);
+    color: white;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: background 0.15s;
+  }
+  button.secondary:hover { background: var(--accent); }
+  .result {
+    margin-top: 24px;
+    padding: 20px 32px;
+    background: var(--panel);
+    border: 2px solid var(--accent);
+    border-radius: 12px;
+    text-align: center;
+    font-size: 1.5rem;
+    font-weight: 700;
+    min-width: 300px;
+    display: none;
+  }
+  .result.show { display: block; animation: pop 0.4s ease; }
+  @keyframes pop {
+    0% { transform: scale(0.8); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+</style>
+</head>
+<body>
+  <h1>Rad van Fortuin</h1>
+  <div class="layout">
+    <div class="wheel-wrap">
+      <div class="pointer"></div>
+      <svg class="wheel" id="wheel" viewBox="0 0 500 500"></svg>
+      <button class="spin-btn" id="spinBtn">DRAAI</button>
+    </div>
+    <div class="panel">
+      <h2>Opties</h2>
+      <textarea id="options" spellcheck="false"></textarea>
+      <div class="hint">Eén optie per regel</div>
+      <div class="controls">
+        <button class="secondary" id="updateBtn">Bijwerken</button>
+        <button class="secondary" id="removeBtn">Winnaar verwijderen</button>
+      </div>
+    </div>
+  </div>
+  <div class="result" id="result"></div>
+
+<script>
+const COLORS = ['#a855f7','#7c3aed','#c084fc','#9333ea','#6d28d9','#e879f9','#d946ef','#8b5cf6'];
+const wheelEl = document.getElementById('wheel');
+const textarea = document.getElementById('options');
+const spinBtn = document.getElementById('spinBtn');
+const resultEl = document.getElementById('result');
+let rotation = 0;
+let spinning = false;
+let lastWinner = null;
+
+textarea.value = "Anne\nBram\nCarlos\nDiana\nEmre\nFleur\nGijs\nHanna";
+
+function getOptions() {
+  return textarea.value.split('\n').map(s => s.trim()).filter(Boolean);
+}
+
+function drawWheel() {
+  const opts = getOptions();
+  wheelEl.innerHTML = '';
+  if (opts.length === 0) {
+    wheelEl.innerHTML = '<circle cx="250" cy="250" r="240" fill="#2a1a4a" stroke="#4c2a85" stroke-width="4"/><text x="250" y="255" text-anchor="middle" fill="#c4b5fd" font-size="20">Voeg opties toe</text>';
+    return;
+  }
+  const cx = 250, cy = 250, r = 240;
+  const slice = (Math.PI * 2) / opts.length;
+  opts.forEach((opt, i) => {
+    const start = i * slice - Math.PI / 2;
+    const end = start + slice;
+    const x1 = cx + r * Math.cos(start);
+    const y1 = cy + r * Math.sin(start);
+    const x2 = cx + r * Math.cos(end);
+    const y2 = cy + r * Math.sin(end);
+    const large = slice > Math.PI ? 1 : 0;
+    const path = opts.length === 1
+      ? `M${cx-r},${cy} A${r},${r} 0 1 1 ${cx+r},${cy} A${r},${r} 0 1 1 ${cx-r},${cy} Z`
+      : `M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${large} 1 ${x2},${y2} Z`;
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', path);
+    p.setAttribute('fill', COLORS[i % COLORS.length]);
+    p.setAttribute('stroke', '#1a1033');
+    p.setAttribute('stroke-width', '2');
+    wheelEl.appendChild(p);
+
+    const mid = start + slice / 2;
+    const tx = cx + (r * 0.65) * Math.cos(mid);
+    const ty = cy + (r * 0.65) * Math.sin(mid);
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    t.setAttribute('x', tx);
+    t.setAttribute('y', ty);
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('dominant-baseline', 'middle');
+    t.setAttribute('fill', '#fff');
+    t.setAttribute('font-weight', '700');
+    t.setAttribute('font-size', Math.max(10, Math.min(22, 180 / opts.length)));
+    t.setAttribute('transform', `rotate(${(mid * 180 / Math.PI) + 90}, ${tx}, ${ty})`);
+    t.textContent = opt.length > 18 ? opt.slice(0, 17) + '…' : opt;
+    wheelEl.appendChild(t);
+  });
+  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  ring.setAttribute('cx', cx);
+  ring.setAttribute('cy', cy);
+  ring.setAttribute('r', r);
+  ring.setAttribute('fill', 'none');
+  ring.setAttribute('stroke', '#fff');
+  ring.setAttribute('stroke-width', '4');
+  wheelEl.appendChild(ring);
+}
+
+function spin() {
+  const opts = getOptions();
+  if (spinning || opts.length < 2) return;
+  spinning = true;
+  spinBtn.disabled = true;
+  resultEl.classList.remove('show');
+
+  const winnerIdx = Math.floor(Math.random() * opts.length);
+  const slice = 360 / opts.length;
+  const targetAngle = 360 - (winnerIdx * slice + slice / 2);
+  const extra = 360 * (5 + Math.floor(Math.random() * 3));
+  rotation = rotation - (rotation % 360) + extra + targetAngle;
+  wheelEl.style.transform = `rotate(${rotation}deg)`;
+  lastWinner = opts[winnerIdx];
+
+  setTimeout(() => {
+    resultEl.textContent = '🎉 ' + lastWinner;
+    resultEl.classList.add('show');
+    spinning = false;
+    spinBtn.disabled = false;
+  }, 5100);
+}
+
+document.getElementById('updateBtn').onclick = () => { drawWheel(); resultEl.classList.remove('show'); };
+document.getElementById('removeBtn').onclick = () => {
+  if (!lastWinner) return;
+  const opts = getOptions().filter(o => o !== lastWinner);
+  textarea.value = opts.join('\n');
+  lastWinner = null;
+  resultEl.classList.remove('show');
+  drawWheel();
+};
+spinBtn.onclick = spin;
+
+drawWheel();
+</script>
+</body>
+</html>
